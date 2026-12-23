@@ -31,23 +31,35 @@ function parse(txt){let y=0,out=[];for(let l of txt.split('\n')){l=l.trim();if(/
  const x=l.match(/^(🎧)?\s*\d+\s*[-–.]?\s*(.+)$/u);if(!x||!y)continue;let r=x[2],a='';const p=r.match(/\(([^()]*)\)[^()]*$/);
  const react=/❤/.test(r)?'coeur':/👎/.test(r)?'non':/🫤/.test(r)?'mitige':'aime';const fini=!/pas fini/i.test(r);
  if(p){a=p[1].trim();r=r.slice(0,p.index)}out.push({id:crypto.randomUUID(),t:r.replace(/[❤️👎🏻🫤🙂]/gu,'').trim(),a,y,audio:!!x[1],react,fini,cover:''})}return out}
+const N={};'Nicolas Demorand|Sylvie Baron|Virginie Grimaldi|Arnaldur Indridason|Delphine de Vigan|Laurent Mauvignier|Fred Vargas|Cécile Coulon|Hélène Gestern|Fanny Ruwet|Charlotte McConaghy|Mélissa Da Costa|Alan Parks|Jojo Moyes|Ambre Chalumeau|Gunnar Staalesen|Chris Whitaker|Fabrice Caro|Amélie Nothomb|Eve Chase|Meryl Wilsner|Pierre Lemaitre|Joël Dicker|Sophie Hénaff|Maylis de Kerangal|David Foenkinos|Philip Pullman|Adrian McKinty|Peter May|Clara Dupont-Monod|Jean Teulé|Philibert Humm|Baptiste Beaulieu|Sylvie Germain|Andrew Kaufman|Martin Winckler|Valérie Perrin|Maud Ankaoua|Olivia Ruiz|Daniel Pennac|Christophe Ono-dit-Biot|Agnès Martin-Lugand|Ashley Herring Blake|Robert Galbraith|Haruki Murakami|David Diop|Dominique Farrugia|Mathias Malzieu|Katarina Mazetti|Emmanuel Ruben|Pénélope Bagieu|Laetitia Colombani|Alexis Michalik|Hannelore Cayre|Dolores Redondo|Delia Owens|Sorj Chalandon|Sophie Chabanel|Sylvain Tesson'.split('|').forEach(n=>N[akey(n)]=n);
+Object.assign(N,{aaolafsdottir:'Auður Ava Ólafsdóttir',ebægisdottir:'Eva Björg Ægisdóttir',jbandrea:'Jean-Baptiste Andrea',jpdidierlaurent:'Jean-Paul Didierlaurent',jcdidierlaurent:'Jean-Paul Didierlaurent',sgunnar:'Gunnar Staalesen',dowen:'Delia Owens',sdevillers:'Sonia Devillers'});
+const full=()=>L.forEach(b=>{if(b.a)b.a=N[akey(b.a)]||b.a});
+full();save();
+const RANK={coeur:0,aime:1,mitige:2,non:3};let tri='';
+const srt=l=>tri?[...l].sort((a,b)=>RANK[a.react]-RANK[b.react]):l;
+const sel=()=>`<select id="tri"><option value="">Ordre de lecture</option><option value="note" ${tri?'selected':''}>Trier par note</option></select>`;
 const row=b=>`<div class="b" data-id="${b.id}"><div class="cv" style="background-image:url('${esc(b.cover)}')"></div><div><div class="ti">${esc(b.t)} ${mark[b.react]||''}</div><div class="c">${esc(b.a)}${b.audio?' 🎧':''}${b.fini===false?', pas fini':''}${view=='au'?', '+b.y:''}</div></div></div>`;
 const count=l=>{const a=l.filter(b=>b.audio).length,n=l.length-a;return `${n} livre${n>1?'s':''} lu${n>1?'s':''} et ${a} audio`};
 function render(){document.querySelectorAll('nav button').forEach(x=>x.className=x.dataset.v==view?'on':'');let h='';
- if(view=='an'){[...new Set(L.map(b=>b.y))].sort((a,b)=>b-a).forEach(y=>{const l=L.filter(b=>b.y==y);h+=`<h2>${y}</h2><div class="c">${count(l)}</div>`+l.map(row).join('')});
-  h=h||'<h2>Mes lectures</h2><p>Pour commencer, ouvrez Réglages et collez votre liste.</p>'}
- if(view=='au'){const g={};L.forEach(b=>(g[akey(b.a||'Inconnu')]??=[]).push(b));h='<h2>Auteurs</h2>'+Object.values(g).sort((a,b)=>b.length-a.length).map(l=>`<details><summary>${esc(l.map(b=>b.a||'Inconnu').sort((a,b)=>b.length-a.length)[0])} (${l.length})</summary>${l.map(row).join('')}</details>`).join('')}
+ if(view=='an'){[...new Set(L.map(b=>b.y))].sort((a,b)=>b-a).forEach(y=>{const l=L.filter(b=>b.y==y);h+=`<h2>${y}</h2><div class="c">${count(l)}</div>`+srt(l).map(row).join('')});
+  h=h?sel()+h:'<h2>Mes lectures</h2><p>Pour commencer, ouvrez Réglages et collez votre liste.</p>'}
+ if(view=='au'){const g={};L.forEach(b=>(g[akey(b.a||'Inconnu')]??=[]).push(b));h='<h2>Auteurs</h2>'+sel()+Object.values(g).sort((a,b)=>b.length-a.length).map(l=>`<details><summary>${esc(l.map(b=>b.a||'Inconnu').sort((a,b)=>b.length-a.length)[0])} (${l.length})</summary>${srt(l).map(row).join('')}</details>`).join('')}
  if(view=='add')h=`<h2>Ajouter</h2><input id="q" placeholder="Titre (et auteur)"><button class="p" id="go">Chercher</button> <button id="man">Saisir à la main</button><div id="res"></div>`;
  if(view=='set')h=`<h2>Réglages</h2><p>Collez votre liste (années comprises).</p><textarea id="txt" rows="6"></textarea><button class="p" id="imp">Importer la liste</button>
  <p><button id="cov">Compléter les couvertures</button> <span id="st" class="c"></span></p><p><button id="exp">Exporter une sauvegarde</button></p><p>Restaurer une sauvegarde<input type="file" id="res2" accept=".json"></p>
  <p>Clé Google Books (facultative)<input id="key" value="${esc(localStorage.getItem('gkey'))}"></p>`;
  $('#m').innerHTML=h}
-async function search(t,a=''){let r=[];const k=localStorage.getItem('gkey');
- try{const j=await(await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=8&q='+encodeURIComponent(t+' '+a)+(k?'&key='+k:''))).json();
-  r=(j.items||[]).map(({volumeInfo:v})=>({t:v.title,a:(v.authors||[]).join(', '),cover:(v.imageLinks?.thumbnail||'').replace('http:','https:'),ed:v.publisher||'',date:v.publishedDate||'',pages:v.pageCount||'',resume:v.description||'',isbn:v.industryIdentifiers?.[0]?.identifier||''}))}catch(e){}
- if(!r.some(x=>x.cover))try{const j=await(await fetch('https://openlibrary.org/search.json?limit=5&q='+encodeURIComponent(t+' '+a.split(' ').pop()))).json();
-  r=r.concat(j.docs.map(v=>({t:v.title,a:(v.author_name||[]).join(', '),cover:v.cover_i?`https://covers.openlibrary.org/b/id/${v.cover_i}-M.jpg`:'',date:String(v.first_publish_year||'')})))}catch(e){}
- return r}
+const jsonp=u=>new Promise(ok=>{const n='cb'+Math.random().toString(36).slice(2),sc=document.createElement('script');
+ const end=r=>{clearTimeout(tm);sc.remove();window[n]=()=>{};ok(r)},tm=setTimeout(()=>end({}),8000);window[n]=end;sc.onerror=()=>end({});sc.src=u+'&callback='+n;document.head.append(sc)});
+const get=async u=>{try{return await(await fetch(u)).json()}catch(e){return{}}};
+async function search(t,a=''){const k=localStorage.getItem('gkey'),q=encodeURIComponent((t+' '+a).trim()),E=encodeURIComponent;
+ const apple=async(c,m)=>((await jsonp(`https://itunes.apple.com/search?limit=5&country=${c}&media=${m}&term=${q}`)).results||[]).map(v=>({t:v.trackName||v.collectionName,a:v.artistName,cover:(v.artworkUrl100||'').replace(/100x100bb/,'600x600bb'),date:(v.releaseDate||'').slice(0,4),resume:(v.description||'').replace(/<[^>]+>/g,' ')}));
+ const google=async()=>((await get(`https://www.googleapis.com/books/v1/volumes?maxResults=8&q=${q}${k?'&key='+k:''}`)).items||[]).map(({volumeInfo:v})=>({t:v.title,a:(v.authors||[]).join(', '),cover:(v.imageLinks?.thumbnail||'').replace('http:','https:'),ed:v.publisher||'',date:v.publishedDate||'',pages:v.pageCount||'',resume:v.description||'',isbn:v.industryIdentifiers?.[0]?.identifier||''}));
+ const open=async()=>((await get(`https://openlibrary.org/search.json?limit=5&title=${E(t)}${a?'&author='+E(a):''}`)).docs||[]).map(v=>({t:v.title,a:(v.author_name||[]).join(', '),cover:v.cover_i?`https://covers.openlibrary.org/b/id/${v.cover_i}-M.jpg`:'',date:String(v.first_publish_year||'')}));
+ const r=(await Promise.all([google(),apple('fr','ebook'),apple('fr','audiobook'),apple('us','ebook'),open()])).flat();
+ const nt=norm(t),sur=a?norm(a).split(/\s+/).pop():'';
+ r.forEach(x=>{const xt=norm(x.t||'');x.sure=!!xt&&(xt.includes(nt)||nt.includes(xt))&&(!sur||norm(x.a||'').includes(sur))});
+ return r.sort((x,y)=>(y.sure-x.sure)||(!!y.cover-!!x.cover))}
 function edit(b){const d=$('#d'),f=(n,l,v,t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}"></label>`;
  d.innerHTML=`<form method="dialog">${b.cover?`<img src="${esc(b.cover)}" width="90" alt="">`:''}${f('t','Titre',b.t)}${f('a','Auteur',b.a)}${f('y','Année de lecture',b.y||Y,'number')}
  <label>Ressenti<select name="react">${[['coeur','❤️ Coup de cœur'],['aime','🙂 Aimé'],['mitige','🫤 Bof'],['non','👎 Non']].map(([v,l])=>`<option value="${v}" ${(b.react||'aime')==v?'selected':''}>${l}</option>`).join('')}</select></label>
@@ -61,11 +73,12 @@ document.onclick=async e=>{const t=e.target.closest('button,.b');if(!t)return;
  else if(t.dataset.i)edit({...found[t.dataset.i],y:Y,react:'aime'});
  else if(t.id=='man')edit({t:$('#q').value,a:'',react:'aime'});
  else if(t.id=='go'){$('#res').textContent='Recherche…';found=await search($('#q').value);$('#res').innerHTML=found.map((b,i)=>row({...b,id:''}).replace('data-id=""',`data-i="${i}"`)).join('')||'Aucun résultat. Saisissez le livre à la main.'}
- else if(t.id=='imp'){const have=new Set(L.map(b=>b.y+norm(b.t))),n=parse($('#txt').value).filter(b=>!have.has(b.y+norm(b.t)));L=L.concat(n);save();alert(n.length+' livres importés')}
- else if(t.id=='cov'){const todo=L.filter(b=>!b.cover),st=$('#st');t.disabled=true;let i=0,ok=0;for(const b of todo){st.textContent=`${++i}/${todo.length}`;const r=(await search(b.t,b.a)).find(x=>x.cover);if(r){const{t:_,a:__,...m}=r;Object.assign(b,m);ok++;save()}await new Promise(z=>setTimeout(z,1000))}st.textContent=`${ok} couvertures sur ${todo.length}`;t.disabled=false}
+ else if(t.id=='imp'){const have=new Set(L.map(b=>b.y+norm(b.t))),n=parse($('#txt').value).filter(b=>!have.has(b.y+norm(b.t)));L=L.concat(n);full();save();alert(n.length+' livres importés')}
+ else if(t.id=='cov'){const todo=L.filter(b=>!b.cover),st=$('#st');t.disabled=true;let i=0,ok=0;for(const b of todo){st.textContent=`${++i}/${todo.length}`;const r=(await search(b.t,b.a)).find(x=>x.cover&&x.sure);if(r){const{t:_,a:__,sure:___,...m}=r;Object.assign(b,m);ok++;save()}await new Promise(z=>setTimeout(z,3000))}st.textContent=`${ok} couvertures sur ${todo.length}`;t.disabled=false}
  else if(t.id=='exp'){const file=new File([JSON.stringify(L)],'mes-lectures.json',{type:'application/json'});
   if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()}}};
-document.onchange=async e=>{if(e.target.id=='key')localStorage.setItem('gkey',e.target.value.trim());
- if(e.target.id=='res2')try{const j=JSON.parse(await e.target.files[0].text());if(Array.isArray(j)&&confirm('Remplacer la bibliothèque actuelle ?')){L=j;L.forEach(b=>b.react||='aime');save();alert('Restauré')}}catch(x){alert('Fichier illisible')}};
+document.onchange=async e=>{if(e.target.id=='tri'){tri=e.target.value;render()}
+ if(e.target.id=='key')localStorage.setItem('gkey',e.target.value.trim());
+ if(e.target.id=='res2')try{const j=JSON.parse(await e.target.files[0].text());if(Array.isArray(j)&&confirm('Remplacer la bibliothèque actuelle ?')){L=j;full();L.forEach(b=>b.react||='aime');save();alert('Restauré')}}catch(x){alert('Fichier illisible')}};
 navigator.serviceWorker?.register('sw.js');render();
 </script></body></html>
