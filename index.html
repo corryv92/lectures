@@ -60,16 +60,23 @@ async function search(t,a=''){const k=localStorage.getItem('gkey'),q=encodeURICo
  const nt=norm(t),sur=a?norm(a).split(/\s+/).pop():'';
  r.forEach(x=>{const xt=norm(x.t||'');x.sure=!!xt&&(xt.includes(nt)||nt.includes(xt))&&(!sur||norm(x.a||'').includes(sur))});
  return r.sort((x,y)=>(y.sure-x.sure)||(!!y.cover-!!x.cover))}
-function edit(b){const d=$('#d'),f=(n,l,v,t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}"></label>`;
- d.innerHTML=`<form method="dialog">${b.cover?`<img src="${esc(b.cover)}" width="90" alt="">`:''}${f('t','Titre',b.t)}${f('a','Auteur',b.a)}${f('y','Année de lecture',b.y||Y,'number')}
+let cur,extra={},alt=[];
+function edit(b){cur=b;extra={};const d=$('#d'),f=(n,l,v,t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}"></label>`;
+ d.innerHTML=`<form method="dialog">${b.cover?`<img src="${esc(b.cover)}" width="90" alt="">`:''}<p><input id="rq" value="${esc((b.t+' '+(b.a||'')).trim())}" enterkeyhint="search" onkeydown="if(event.key=='Enter'){event.preventDefault();document.getElementById('find').click()}"><button type="button" id="find">Chercher les détails</button></p><div id="alt"></div>
+ ${f('t','Titre',b.t)}${f('a','Auteur',b.a)}${f('y','Année de lecture',b.y||Y,'number')}
  <label>Ressenti<select name="react">${[['coeur','❤️ Coup de cœur'],['aime','🙂 Aimé'],['mitige','🫤 Bof'],['non','👎 Non']].map(([v,l])=>`<option value="${v}" ${(b.react||'aime')==v?'selected':''}>${l}</option>`).join('')}</select></label>
  <p><label><input type="checkbox" name="audio" ${b.audio?'checked':''}> Livre audio</label><br><label><input type="checkbox" name="fini" ${b.fini!==false?'checked':''}> Terminé</label></p>
  ${f('cover','Adresse de la couverture',b.cover)}<p class="c">${esc([b.ed,b.date,b.pages&&b.pages+' pages',b.isbn].filter(Boolean).join(', '))}</p><p class="c">${esc(b.resume)}</p>
  <button class="p" value="ok">Enregistrer</button> <button value="x" formnovalidate>Fermer</button> ${b.id?'<button value="del">Supprimer</button>':''}</form>`;
- d.returnValue='';d.onclose=()=>{const v=d.returnValue;if(v=='ok'){const e=d.querySelector('form').elements;const n={...b,id:b.id||crypto.randomUUID(),t:e.t.value,a:e.a.value,y:+e.y.value,react:e.react.value,audio:e.audio.checked,fini:e.fini.checked,cover:e.cover.value};const i=L.findIndex(x=>x.id==n.id);i<0?L.push(n):L[i]=n}
+ d.returnValue='';d.onclose=()=>{const v=d.returnValue;if(v=='ok'){const e=d.querySelector('form').elements;const n={...b,...extra,id:b.id||crypto.randomUUID(),t:e.t.value,a:e.a.value,y:+e.y.value,react:e.react.value,audio:e.audio.checked,fini:e.fini.checked,cover:e.cover.value};const i=L.findIndex(x=>x.id==n.id);i<0?L.push(n):L[i]=n}
   else if(v=='del'&&confirm('Supprimer ce livre ?'))L=L.filter(x=>x.id!=b.id);else return;save();render()};d.showModal()}
 document.onclick=async e=>{const t=e.target.closest('button,.b');if(!t)return;
  if(t.dataset.v){view=t.dataset.v;render()}else if(t.dataset.id)edit(L.find(b=>b.id==t.dataset.id));
+ else if(t.id=='find'){const q=$('#rq').value.trim(),box=$('#alt'),same=q==(cur.t+' '+(cur.a||'')).trim();box.textContent='Recherche…';
+  alt=await(same?search(cur.t,cur.a):search(q));box.innerHTML=alt.map((x,i)=>row({...x,id:'',audio:false,y:(x.date||'').slice(0,4)}).replace('data-id=""',`data-k="${i}"`)).join('')||'Aucun résultat. Essayez avec le titre seul.'}
+ else if(t.dataset.k){const{t:_,a:__,sure:___,...m}=alt[t.dataset.k];for(const k in m)if(m[k])extra[k]=m[k];const d=$('#d');
+  if(extra.cover){d.querySelector('[name=cover]').value=extra.cover}
+  $('#alt').innerHTML=(extra.cover?`<img src="${esc(extra.cover)}" width="90" alt="">`:'')+'<p class="c">Détails repris. Touchez « Enregistrer » pour les conserver.</p>'}
  else if(t.dataset.i)edit({...found[t.dataset.i],y:Y,react:'aime'});
  else if(t.id=='man')edit({t:$('#q').value,a:'',react:'aime'});
  else if(t.id=='go'){$('#res').textContent='Recherche…';found=await search($('#q').value);$('#res').innerHTML=found.map((b,i)=>row({...b,id:''}).replace('data-id=""',`data-i="${i}"`)).join('')||'Aucun résultat. Saisissez le livre à la main.'}
