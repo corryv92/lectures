@@ -1,0 +1,71 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Lectures">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><title>Mes lectures</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:wght@400;700&display=swap">
+<style>
+:root{--f:#f5f7f6;--s:#fff;--t:#19262b;--m:#5d6d72;--a:#17635c;--on:#fff;--l:#d8e0de;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--f:#10191b;--s:#182427;--t:#e8efed;--m:#9aadb0;--a:#6cc4b8;--on:#082522;--l:#2b3b3e;color-scheme:dark}}
+body{margin:0;background:var(--f);color:var(--t);font:16px/1.4 -apple-system,sans-serif;padding:env(safe-area-inset-top) 16px calc(90px + env(safe-area-inset-bottom))}
+h1,h2,.ti{font-family:Literata,Georgia,serif}h2{font-size:28px;margin:24px 0 2px;border-bottom:3px solid var(--a)}
+.c{color:var(--m);font-size:14px}.b{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--l);cursor:pointer}
+.cv{width:48px;height:72px;flex:none;background:var(--l) center/cover;border-radius:2px 4px 4px 2px}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--t);background:var(--s);border:1px solid var(--l);border-radius:8px;padding:10px;box-sizing:border-box}
+input:not([type=checkbox]),select,textarea{width:100%;margin:4px 0 10px}button.p{background:var(--a);color:var(--on);border:0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--s);border-top:1px solid var(--l);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;padding:16px 0}nav .on{color:var(--a);font-weight:700}
+dialog{width:92%;max-height:85vh;border:0;border-radius:14px;background:var(--f);color:var(--t)}summary{font:700 20px Literata,serif;padding:14px 0;border-bottom:1px solid var(--l)}
+</style></head><body><main id="m"></main><dialog id="d"></dialog>
+<nav><button data-v="an">Par année</button><button data-v="au">Par auteur</button><button data-v="add">Ajouter</button><button data-v="set">Réglages</button></nav>
+<script>
+const $=s=>document.querySelector(s),Y=new Date().getFullYear();
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let L=[],view='an',found=[];
+try{L=JSON.parse(localStorage.getItem('livres'))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem('livres',JSON.stringify(L))}catch(e){alert('Enregistrement impossible : exportez vos données.')}};
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.\-’']/g,' ').trim();
+const akey=a=>{const p=norm(a).split(/\s+/);return p.length>1?p[0][0]+p.slice(1).join(''):p[0]};
+const mark={coeur:'❤️',aime:'🙂',mitige:'🫤',non:'👎'};
+L.forEach(b=>b.react||='aime');
+function parse(txt){let y=0,out=[];for(let l of txt.split('\n')){l=l.trim();if(/^\d{4}$/.test(l)){y=+l;continue}
+ const x=l.match(/^(🎧)?\s*\d+\s*[-–.]?\s*(.+)$/u);if(!x||!y)continue;let r=x[2],a='';const p=r.match(/\(([^()]*)\)[^()]*$/);
+ const react=/❤/.test(r)?'coeur':/👎/.test(r)?'non':/🫤/.test(r)?'mitige':'aime';const fini=!/pas fini/i.test(r);
+ if(p){a=p[1].trim();r=r.slice(0,p.index)}out.push({id:crypto.randomUUID(),t:r.replace(/[❤️👎🏻🫤🙂]/gu,'').trim(),a,y,audio:!!x[1],react,fini,cover:''})}return out}
+const row=b=>`<div class="b" data-id="${b.id}"><div class="cv" style="background-image:url('${esc(b.cover)}')"></div><div><div class="ti">${esc(b.t)} ${mark[b.react]||''}</div><div class="c">${esc(b.a)}${b.audio?' 🎧':''}${b.fini===false?', pas fini':''}${view=='au'?', '+b.y:''}</div></div></div>`;
+const count=l=>{const a=l.filter(b=>b.audio).length,n=l.length-a;return `${n} livre${n>1?'s':''} lu${n>1?'s':''} et ${a} audio`};
+function render(){document.querySelectorAll('nav button').forEach(x=>x.className=x.dataset.v==view?'on':'');let h='';
+ if(view=='an'){[...new Set(L.map(b=>b.y))].sort((a,b)=>b-a).forEach(y=>{const l=L.filter(b=>b.y==y);h+=`<h2>${y}</h2><div class="c">${count(l)}</div>`+l.map(row).join('')});
+  h=h||'<h2>Mes lectures</h2><p>Pour commencer, ouvrez Réglages et collez votre liste.</p>'}
+ if(view=='au'){const g={};L.forEach(b=>(g[akey(b.a||'Inconnu')]??=[]).push(b));h='<h2>Auteurs</h2>'+Object.values(g).sort((a,b)=>b.length-a.length).map(l=>`<details><summary>${esc(l.map(b=>b.a||'Inconnu').sort((a,b)=>b.length-a.length)[0])} (${l.length})</summary>${l.map(row).join('')}</details>`).join('')}
+ if(view=='add')h=`<h2>Ajouter</h2><input id="q" placeholder="Titre (et auteur)"><button class="p" id="go">Chercher</button> <button id="man">Saisir à la main</button><div id="res"></div>`;
+ if(view=='set')h=`<h2>Réglages</h2><p>Collez votre liste (années comprises).</p><textarea id="txt" rows="6"></textarea><button class="p" id="imp">Importer la liste</button>
+ <p><button id="cov">Compléter les couvertures</button> <span id="st" class="c"></span></p><p><button id="exp">Exporter une sauvegarde</button></p><p>Restaurer une sauvegarde<input type="file" id="res2" accept=".json"></p>
+ <p>Clé Google Books (facultative)<input id="key" value="${esc(localStorage.getItem('gkey'))}"></p>`;
+ $('#m').innerHTML=h}
+async function search(t,a=''){let r=[];const k=localStorage.getItem('gkey');
+ try{const j=await(await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=8&q='+encodeURIComponent(t+' '+a)+(k?'&key='+k:''))).json();
+  r=(j.items||[]).map(({volumeInfo:v})=>({t:v.title,a:(v.authors||[]).join(', '),cover:(v.imageLinks?.thumbnail||'').replace('http:','https:'),ed:v.publisher||'',date:v.publishedDate||'',pages:v.pageCount||'',resume:v.description||'',isbn:v.industryIdentifiers?.[0]?.identifier||''}))}catch(e){}
+ if(!r.some(x=>x.cover))try{const j=await(await fetch('https://openlibrary.org/search.json?limit=5&q='+encodeURIComponent(t+' '+a.split(' ').pop()))).json();
+  r=r.concat(j.docs.map(v=>({t:v.title,a:(v.author_name||[]).join(', '),cover:v.cover_i?`https://covers.openlibrary.org/b/id/${v.cover_i}-M.jpg`:'',date:String(v.first_publish_year||'')})))}catch(e){}
+ return r}
+function edit(b){const d=$('#d'),f=(n,l,v,t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}"></label>`;
+ d.innerHTML=`<form method="dialog">${b.cover?`<img src="${esc(b.cover)}" width="90" alt="">`:''}${f('t','Titre',b.t)}${f('a','Auteur',b.a)}${f('y','Année de lecture',b.y||Y,'number')}
+ <label>Ressenti<select name="react">${[['coeur','❤️ Coup de cœur'],['aime','🙂 Aimé'],['mitige','🫤 Bof'],['non','👎 Non']].map(([v,l])=>`<option value="${v}" ${(b.react||'aime')==v?'selected':''}>${l}</option>`).join('')}</select></label>
+ <p><label><input type="checkbox" name="audio" ${b.audio?'checked':''}> Livre audio</label><br><label><input type="checkbox" name="fini" ${b.fini!==false?'checked':''}> Terminé</label></p>
+ ${f('cover','Adresse de la couverture',b.cover)}<p class="c">${esc([b.ed,b.date,b.pages&&b.pages+' pages',b.isbn].filter(Boolean).join(', '))}</p><p class="c">${esc(b.resume)}</p>
+ <button class="p" value="ok">Enregistrer</button> <button value="x" formnovalidate>Fermer</button> ${b.id?'<button value="del">Supprimer</button>':''}</form>`;
+ d.returnValue='';d.onclose=()=>{const v=d.returnValue;if(v=='ok'){const e=d.querySelector('form').elements;const n={...b,id:b.id||crypto.randomUUID(),t:e.t.value,a:e.a.value,y:+e.y.value,react:e.react.value,audio:e.audio.checked,fini:e.fini.checked,cover:e.cover.value};const i=L.findIndex(x=>x.id==n.id);i<0?L.push(n):L[i]=n}
+  else if(v=='del'&&confirm('Supprimer ce livre ?'))L=L.filter(x=>x.id!=b.id);else return;save();render()};d.showModal()}
+document.onclick=async e=>{const t=e.target.closest('button,.b');if(!t)return;
+ if(t.dataset.v){view=t.dataset.v;render()}else if(t.dataset.id)edit(L.find(b=>b.id==t.dataset.id));
+ else if(t.dataset.i)edit({...found[t.dataset.i],y:Y,react:'aime'});
+ else if(t.id=='man')edit({t:$('#q').value,a:'',react:'aime'});
+ else if(t.id=='go'){$('#res').textContent='Recherche…';found=await search($('#q').value);$('#res').innerHTML=found.map((b,i)=>row({...b,id:''}).replace('data-id=""',`data-i="${i}"`)).join('')||'Aucun résultat. Saisissez le livre à la main.'}
+ else if(t.id=='imp'){const have=new Set(L.map(b=>b.y+norm(b.t))),n=parse($('#txt').value).filter(b=>!have.has(b.y+norm(b.t)));L=L.concat(n);save();alert(n.length+' livres importés')}
+ else if(t.id=='cov'){const todo=L.filter(b=>!b.cover),st=$('#st');t.disabled=true;let i=0,ok=0;for(const b of todo){st.textContent=`${++i}/${todo.length}`;const r=(await search(b.t,b.a)).find(x=>x.cover);if(r){const{t:_,a:__,...m}=r;Object.assign(b,m);ok++;save()}await new Promise(z=>setTimeout(z,1000))}st.textContent=`${ok} couvertures sur ${todo.length}`;t.disabled=false}
+ else if(t.id=='exp'){const file=new File([JSON.stringify(L)],'mes-lectures.json',{type:'application/json'});
+  if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()}}};
+document.onchange=async e=>{if(e.target.id=='key')localStorage.setItem('gkey',e.target.value.trim());
+ if(e.target.id=='res2')try{const j=JSON.parse(await e.target.files[0].text());if(Array.isArray(j)&&confirm('Remplacer la bibliothèque actuelle ?')){L=j;L.forEach(b=>b.react||='aime');save();alert('Restauré')}}catch(x){alert('Fichier illisible')}};
+navigator.serviceWorker?.register('sw.js');render();
+</script></body></html>
