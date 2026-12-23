@@ -13,16 +13,17 @@ h1,h2,.ti{font-family:Literata,Georgia,serif}h2{font-size:28px;margin:24px 0 2px
 input,select,textarea,button{font:inherit;font-size:16px;color:var(--t);background:var(--s);border:1px solid var(--l);border-radius:8px;padding:10px;box-sizing:border-box}
 input:not([type=checkbox]),select,textarea{width:100%;margin:4px 0 10px}button.p{background:var(--a);color:var(--on);border:0}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--s);border-top:1px solid var(--l);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;border:0;padding:16px 0}nav .on{color:var(--a);font-weight:700}
+nav button{flex:1;border:0;padding:16px 0;font-size:12px}nav .on{color:var(--a);font-weight:700}
 dialog{width:92%;max-height:85vh;border:0;border-radius:14px;background:var(--f);color:var(--t)}summary{font:700 20px Literata,serif;padding:14px 0;border-bottom:1px solid var(--l)}
-</style></head><body><main id="m"></main><dialog id="d"></dialog>
-<nav><button data-v="an">Par année</button><button data-v="au">Par auteur</button><button data-v="add">Ajouter</button><button data-v="set">Réglages</button></nav>
+</style></head><body><div style="text-align:right;padding-top:6px"><button data-l="fr" aria-label="Français">🇫🇷</button> <button data-l="en" aria-label="English">🇬🇧</button></div><main id="m"></main><dialog id="d"></dialog>
+<nav><button data-v="an">Par année</button><button data-v="au">Par auteur</button><button data-v="add">Ajouter</button><button data-v="stat">Statistiques</button><button data-v="set">Réglages</button></nav>
 <script>
 const $=s=>document.querySelector(s),Y=new Date().getFullYear();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let L=[],view='an',found=[];
+let L=[],view='an',found=[],lang=localStorage.getItem('lang')||'fr';
+const T=(f,e)=>lang=='en'?e:f;
 try{L=JSON.parse(localStorage.getItem('livres'))||[]}catch(e){}
-const save=()=>{try{localStorage.setItem('livres',JSON.stringify(L))}catch(e){alert('Enregistrement impossible : exportez vos données.')}};
+const save=()=>{try{localStorage.setItem('livres',JSON.stringify(L))}catch(e){alert(T("Enregistrement impossible : exportez vos données.","Could not save: export your data."))}};
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.\-’']/g,' ').trim();
 const akey=a=>{const p=norm(a).split(/\s+/);return p.length>1?p[0][0]+p.slice(1).join(''):p[0]};
 const mark={coeur:'❤️',aime:'🙂',mitige:'🫤',non:'👎'};
@@ -37,17 +38,20 @@ const full=()=>L.forEach(b=>{if(b.a)b.a=N[akey(b.a)]||b.a});
 full();save();
 const RANK={coeur:0,aime:1,mitige:2,non:3};let tri='';
 const srt=l=>tri?[...l].sort((a,b)=>RANK[a.react]-RANK[b.react]):l;
-const sel=()=>`<select id="tri"><option value="">Ordre de lecture</option><option value="note" ${tri?'selected':''}>Trier par note</option></select>`;
-const row=b=>`<div class="b" data-id="${b.id}"><div class="cv" style="background-image:url('${esc(b.cover)}')"></div><div><div class="ti">${esc(b.t)} ${mark[b.react]||''}</div><div class="c">${esc(b.a)}${b.audio?' 🎧':''}${b.fini===false?', pas fini':''}${view=='au'?', '+b.y:''}</div></div></div>`;
-const count=l=>{const a=l.filter(b=>b.audio).length,n=l.length-a;return `${n} livre${n>1?'s':''} lu${n>1?'s':''} et ${a} audio`};
-function render(){document.querySelectorAll('nav button').forEach(x=>x.className=x.dataset.v==view?'on':'');let h='';
+const sel=()=>`<select id="tri"><option value="">${T('Ordre de lecture','Reading order')}</option><option value="note" ${tri?'selected':''}>${T('Trier par note','Sort by rating')}</option></select>`;
+const row=b=>`<div class="b" data-id="${b.id}"><div class="cv" style="background-image:url('${esc(b.cover)}')"></div><div><div class="ti">${esc(b.t)} ${mark[b.react]||''}</div><div class="c">${esc(b.a)}${b.audio?' 🎧':''}${b.fini===false?T(", pas fini",", unfinished"):''}${view=='au'?', '+b.y:''}</div></div></div>`;
+const count=l=>{const a=l.filter(b=>b.audio).length,n=l.length-a;return T(`${n} livre${n>1?'s':''} lu${n>1?'s':''} et ${a} audio`,`${n} book${n==1?'':'s'} read and ${a} audiobook${a==1?'':'s'}`)};
+function stats(l){const n=k=>l.filter(k).length,p=l.filter(b=>+b.pages&&!b.audio),g={};l.forEach(b=>b.a&&(g[akey(b.a)]??=[]).push(b.a));
+ return `<p>${count(l)}<br>${Object.entries(mark).map(([k,m])=>`${m} ${n(b=>b.react==k)}`).join(' · ')}<br>${T('Non terminés','Unfinished')} : ${n(b=>b.fini===false)}<br>${T('Auteurs différents','Different authors')} : ${Object.keys(g).length}<br>${T('Pages (hors audio)','Pages (excluding audio)')} : ${p.reduce((s,b)=>s+ +b.pages,0)} <span class="c">(${T('connues pour','known for')} ${p.length}/${n(b=>!b.audio)})</span></p><p><b>${T('Auteurs les plus lus','Most read authors')}</b><br>${Object.values(g).sort((a,b)=>b.length-a.length).slice(0,5).map(a=>`${esc(a[0])} (${a.length})`).join('<br>')}</p>`}
+function render(){const NAV={an:T('Par année','By year'),au:T('Par auteur','By author'),add:T('Ajouter','Add'),stat:T('Statistiques','Stats'),set:T('Réglages','Settings')};document.documentElement.lang=lang;document.querySelectorAll('nav button').forEach(x=>x.textContent=NAV[x.dataset.v]);document.querySelectorAll('nav button').forEach(x=>x.className=x.dataset.v==view?'on':'');let h='';
  if(view=='an'){[...new Set(L.map(b=>b.y))].sort((a,b)=>b-a).forEach(y=>{const l=L.filter(b=>b.y==y);h+=`<h2>${y}</h2><div class="c">${count(l)}</div>`+srt(l).map(row).join('')});
-  h=h?sel()+h:'<h2>Mes lectures</h2><p>Pour commencer, ouvrez Réglages et collez votre liste.</p>'}
- if(view=='au'){const g={};L.forEach(b=>(g[akey(b.a||'Inconnu')]??=[]).push(b));h='<h2>Auteurs</h2>'+sel()+Object.values(g).sort((a,b)=>b.length-a.length).map(l=>`<details><summary>${esc(l.map(b=>b.a||'Inconnu').sort((a,b)=>b.length-a.length)[0])} (${l.length})</summary>${srt(l).map(row).join('')}</details>`).join('')}
- if(view=='add')h=`<h2>Ajouter</h2><input id="q" placeholder="Titre (et auteur)"><button class="p" id="go">Chercher</button> <button id="man">Saisir à la main</button><div id="res"></div>`;
- if(view=='set')h=`<h2>Réglages</h2><p>Collez votre liste (années comprises).</p><textarea id="txt" rows="6"></textarea><button class="p" id="imp">Importer la liste</button>
- <p><button id="cov">Compléter les couvertures</button> <span id="st" class="c"></span></p><p><button id="exp">Exporter une sauvegarde</button></p><p>Restaurer une sauvegarde<input type="file" id="res2" accept=".json"></p>
- <p>Clé Google Books (facultative)<input id="key" value="${esc(localStorage.getItem('gkey'))}"></p>`;
+  h=h?sel()+h:T("<h2>Mes lectures</h2><p>Pour commencer, ouvrez Réglages et collez votre liste.</p>","<h2>My books</h2><p>To start, open Settings and paste your list.</p>")}
+ if(view=='au'){const g={};L.forEach(b=>(g[akey(b.a||T("Inconnu","Unknown"))]??=[]).push(b));h=T("<h2>Auteurs</h2>","<h2>Authors</h2>")+sel()+Object.values(g).sort((a,b)=>b.length-a.length).map(l=>`<details><summary>${esc(l.map(b=>b.a||T("Inconnu","Unknown")).sort((a,b)=>b.length-a.length)[0])} (${l.length})</summary>${srt(l).map(row).join('')}</details>`).join('')}
+ if(view=='add')h=`<h2>${T("Ajouter","Add")}</h2><input id="q" placeholder="${T("Titre (et auteur)","Title (and author)")}"><button class="p" id="go">${T("Chercher","Search")}</button> <button id="man">${T("Saisir à la main","Enter manually")}</button><div id="res"></div>`;
+ if(view=='set')h=`<h2>${T("Réglages","Settings")}</h2><p>${T("Collez votre liste (années comprises).","Paste your list (including years).")}</p><textarea id="txt" rows="6"></textarea><button class="p" id="imp">${T("Importer la liste","Import list")}</button>
+ <p><button id="cov">${T("Compléter les couvertures","Fetch missing covers")}</button> <span id="st" class="c"></span></p><p><button id="exp">${T("Exporter une sauvegarde","Export a backup")}</button></p><p>${T("Restaurer une sauvegarde","Restore a backup")}<input type="file" id="res2" accept=".json"></p>
+ <p>${T("Clé Google Books (facultative)","Google Books key (optional)")}<input id="key" value="${esc(localStorage.getItem('gkey'))}"></p>`;
+ if(view=='stat')h=`<h2>${T('Toute la liste','All books')}</h2>${stats(L)}`+[...new Set(L.map(b=>b.y))].sort((a,b)=>b-a).map(y=>`<details><summary>${y}</summary>${stats(L.filter(b=>b.y==y))}</details>`).join('');
  $('#m').innerHTML=h}
 const jsonp=u=>new Promise(ok=>{const n='cb'+Math.random().toString(36).slice(2),sc=document.createElement('script');
  const end=r=>{clearTimeout(tm);sc.remove();window[n]=()=>{};ok(r)},tm=setTimeout(()=>end({}),8000);window[n]=end;sc.onerror=()=>end({});sc.src=u+'&callback='+n;document.head.append(sc)});
@@ -60,32 +64,35 @@ async function search(t,a=''){const k=localStorage.getItem('gkey'),q=encodeURICo
  const nt=norm(t),sur=a?norm(a).split(/\s+/).pop():'';
  r.forEach(x=>{const xt=norm(x.t||'');x.sure=!!xt&&(xt.includes(nt)||nt.includes(xt))&&(!sur||norm(x.a||'').includes(sur))});
  return r.sort((x,y)=>(y.sure-x.sure)||(!!y.cover-!!x.cover))}
-let cur,extra={},alt=[];
+let cur,extra={},alt=[],picked;
 function edit(b){cur=b;extra={};const d=$('#d'),f=(n,l,v,t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}"></label>`;
- d.innerHTML=`<form method="dialog">${b.cover?`<img src="${esc(b.cover)}" width="90" alt="">`:''}<p><input id="rq" value="${esc((b.t+' '+(b.a||'')).trim())}" enterkeyhint="search" onkeydown="if(event.key=='Enter'){event.preventDefault();document.getElementById('find').click()}"><button type="button" id="find">Chercher les détails</button></p><div id="alt"></div>
- ${f('t','Titre',b.t)}${f('a','Auteur',b.a)}${f('y','Année de lecture',b.y||Y,'number')}
- <label>Ressenti<select name="react">${[['coeur','❤️ Coup de cœur'],['aime','🙂 Aimé'],['mitige','🫤 Bof'],['non','👎 Non']].map(([v,l])=>`<option value="${v}" ${(b.react||'aime')==v?'selected':''}>${l}</option>`).join('')}</select></label>
- <p><label><input type="checkbox" name="audio" ${b.audio?'checked':''}> Livre audio</label><br><label><input type="checkbox" name="fini" ${b.fini!==false?'checked':''}> Terminé</label></p>
- ${f('cover','Adresse de la couverture',b.cover)}<p class="c">${esc([b.ed,b.date,b.pages&&b.pages+' pages',b.isbn].filter(Boolean).join(', '))}</p><p class="c">${esc(b.resume)}</p>
- <button class="p" value="ok">Enregistrer</button> <button value="x" formnovalidate>Fermer</button> ${b.id?'<button value="del">Supprimer</button>':''}</form>`;
+ d.innerHTML=`<form method="dialog">${b.cover?`<img src="${esc(b.cover)}" width="90" alt="">`:''}<p><input id="rq" value="${esc((b.t+' '+(b.a||'')).trim())}" enterkeyhint="search" onkeydown="if(event.key=='Enter'){event.preventDefault();document.getElementById('find').click()}"><button type="button" id="find">${T("Chercher les détails","Find details")}</button></p><div id="alt"></div>
+ ${f('t',T("Titre","Title"),b.t)}${f('a',T("Auteur","Author"),b.a)}${f('y',T("Année de lecture","Year read"),b.y||Y,'number')}
+ <label>${T("Ressenti","Rating")}<select name="react">${[['coeur',T("❤️ Coup de cœur","❤️ Loved it")],['aime',T("🙂 Aimé","🙂 Liked")],['mitige',T("🫤 Bof","🫤 Meh")],['non',T("👎 Non","👎 No")]].map(([v,l])=>`<option value="${v}" ${(b.react||'aime')==v?'selected':''}>${l}</option>`).join('')}</select></label>
+ <p><label><input type="checkbox" name="audio" ${b.audio?'checked':''}> ${T("Livre audio","Audiobook")}</label><br><label><input type="checkbox" name="fini" ${b.fini!==false?'checked':''}> ${T("Terminé","Finished")}</label></p>
+ ${f('cover',T("Adresse de la couverture","Cover URL"),b.cover)}<p class="c">${esc([b.ed,b.date,b.pages&&b.pages+' pages',b.isbn].filter(Boolean).join(', '))}</p><p class="c">${esc(b.resume)}</p>
+ <button class="p" value="ok">${T("Enregistrer","Save")}</button> <button value="x" formnovalidate>${T("Fermer","Close")}</button> ${b.id?'<button value="del">${T("Supprimer","Delete")}</button>':''}</form>`;
  d.returnValue='';d.onclose=()=>{const v=d.returnValue;if(v=='ok'){const e=d.querySelector('form').elements;const n={...b,...extra,id:b.id||crypto.randomUUID(),t:e.t.value,a:e.a.value,y:+e.y.value,react:e.react.value,audio:e.audio.checked,fini:e.fini.checked,cover:e.cover.value};const i=L.findIndex(x=>x.id==n.id);i<0?L.push(n):L[i]=n}
-  else if(v=='del'&&confirm('Supprimer ce livre ?'))L=L.filter(x=>x.id!=b.id);else return;save();render()};d.showModal()}
+  else if(v=='del'&&confirm(T("Supprimer ce livre ?","Delete this book?")))L=L.filter(x=>x.id!=b.id);else return;save();render()};d.showModal()}
 document.onclick=async e=>{const t=e.target.closest('button,.b');if(!t)return;
  if(t.dataset.v){view=t.dataset.v;render()}else if(t.dataset.id)edit(L.find(b=>b.id==t.dataset.id));
- else if(t.id=='find'){const q=$('#rq').value.trim(),box=$('#alt'),same=q==(cur.t+' '+(cur.a||'')).trim();box.textContent='Recherche…';
-  alt=await(same?search(cur.t,cur.a):search(q));box.innerHTML=alt.map((x,i)=>row({...x,id:'',audio:false,y:(x.date||'').slice(0,4)}).replace('data-id=""',`data-k="${i}"`)).join('')||'Aucun résultat. Essayez avec le titre seul.'}
- else if(t.dataset.k){const{t:_,a:__,sure:___,...m}=alt[t.dataset.k];for(const k in m)if(m[k])extra[k]=m[k];const d=$('#d');
-  if(extra.cover){d.querySelector('[name=cover]').value=extra.cover}
-  $('#alt').innerHTML=(extra.cover?`<img src="${esc(extra.cover)}" width="90" alt="">`:'')+'<p class="c">Détails repris. Touchez « Enregistrer » pour les conserver.</p>'}
+ else if(t.id=='find'){const q=$('#rq').value.trim(),box=$('#alt'),same=q==(cur.t+' '+(cur.a||'')).trim();box.textContent=T("Recherche…","Searching…");
+  alt=await(same?search(cur.t,cur.a):search(q));box.innerHTML=alt.map((x,i)=>row({...x,id:'',audio:false,y:(x.date||'').slice(0,4)}).replace('data-id=""',`data-k="${i}"`)).join('')||T("Aucun résultat. Essayez avec le titre seul.","No results. Try the title only.")}
+ else if(t.dataset.k){picked=alt[t.dataset.k];const d=$('#d'),F={cover:T('Couverture','Cover'),t:T('Titre','Title'),a:T('Auteur','Author'),ed:T('Éditeur','Publisher'),date:T('Date de parution','Publication date'),pages:T('Pages','Pages'),isbn:'ISBN',resume:T('Résumé','Summary')};
+  $('#alt').innerHTML=`<p><b>${T('Que voulez-vous mettre à jour ?','What do you want to update?')}</b></p>`+Object.entries(F).filter(([k])=>picked[k]).map(([k,l])=>{const old=d.querySelector(`form [name=${k}]`)?.value??extra[k]??cur[k];
+   return `<p><label><input type="checkbox" class="pick" value="${k}" ${old?'':'checked'}> <b>${l}</b><br>${k=='cover'?`<img src="${esc(picked[k])}" width="80" alt="">`:esc(String(picked[k]).slice(0,160))}</label><br><span class="c">${T('Actuel','Current')} : ${k=='cover'&&old?`<img src="${esc(old)}" width="40" alt="">`:esc(String(old||'—').slice(0,80))}</span></p>`}).join('')+`<button type="button" id="apply">${T('Appliquer la sélection','Apply selection')}</button>`}
+ else if(t.id=='apply'){const d=$('#d');document.querySelectorAll('.pick:checked').forEach(c=>{const k=c.value,i=d.querySelector(`form [name=${k}]`);if(i)i.value=picked[k];else extra[k]=picked[k]});
+  $('#alt').innerHTML=`<p class="c">${T('Sélection reprise. Touchez « Enregistrer » pour la conserver.','Selection applied. Tap “Save” to keep it.')}</p>`}
+ else if(t.dataset.l){lang=t.dataset.l;localStorage.setItem('lang',lang);render()}
  else if(t.dataset.i)edit({...found[t.dataset.i],y:Y,react:'aime'});
  else if(t.id=='man')edit({t:$('#q').value,a:'',react:'aime'});
- else if(t.id=='go'){$('#res').textContent='Recherche…';found=await search($('#q').value);$('#res').innerHTML=found.map((b,i)=>row({...b,id:''}).replace('data-id=""',`data-i="${i}"`)).join('')||'Aucun résultat. Saisissez le livre à la main.'}
- else if(t.id=='imp'){const have=new Set(L.map(b=>b.y+norm(b.t))),n=parse($('#txt').value).filter(b=>!have.has(b.y+norm(b.t)));L=L.concat(n);full();save();alert(n.length+' livres importés')}
- else if(t.id=='cov'){const todo=L.filter(b=>!b.cover),st=$('#st');t.disabled=true;let i=0,ok=0;for(const b of todo){st.textContent=`${++i}/${todo.length}`;const r=(await search(b.t,b.a)).find(x=>x.cover&&x.sure);if(r){const{t:_,a:__,sure:___,...m}=r;Object.assign(b,m);ok++;save()}await new Promise(z=>setTimeout(z,3000))}st.textContent=`${ok} couvertures sur ${todo.length}`;t.disabled=false}
+ else if(t.id=='go'){$('#res').textContent=T("Recherche…","Searching…");found=await search($('#q').value);$('#res').innerHTML=found.map((b,i)=>row({...b,id:''}).replace('data-id=""',`data-i="${i}"`)).join('')||T("Aucun résultat. Saisissez le livre à la main.","No results. Enter the book manually.")}
+ else if(t.id=='imp'){const have=new Set(L.map(b=>b.y+norm(b.t))),n=parse($('#txt').value).filter(b=>!have.has(b.y+norm(b.t)));L=L.concat(n);full();save();alert(n.length+T(" livres importés"," books imported"))}
+ else if(t.id=='cov'){const todo=L.filter(b=>!b.cover),st=$('#st');t.disabled=true;let i=0,ok=0;for(const b of todo){st.textContent=`${++i}/${todo.length}`;const r=(await search(b.t,b.a)).find(x=>x.cover&&x.sure);if(r){const{t:_,a:__,sure:___,...m}=r;Object.assign(b,m);ok++;save()}await new Promise(z=>setTimeout(z,3000))}st.textContent=T(`${ok} couvertures sur ${todo.length}`,`${ok} covers out of ${todo.length}`);t.disabled=false}
  else if(t.id=='exp'){const file=new File([JSON.stringify(L)],'mes-lectures.json',{type:'application/json'});
   if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()}}};
 document.onchange=async e=>{if(e.target.id=='tri'){tri=e.target.value;render()}
  if(e.target.id=='key')localStorage.setItem('gkey',e.target.value.trim());
- if(e.target.id=='res2')try{const j=JSON.parse(await e.target.files[0].text());if(Array.isArray(j)&&confirm('Remplacer la bibliothèque actuelle ?')){L=j;full();L.forEach(b=>b.react||='aime');save();alert('Restauré')}}catch(x){alert('Fichier illisible')}};
+ if(e.target.id=='res2')try{const j=JSON.parse(await e.target.files[0].text());if(Array.isArray(j)&&confirm(T("Remplacer la bibliothèque actuelle ?","Replace the current library?"))){L=j;full();L.forEach(b=>b.react||='aime');save();alert(T("Restauré","Restored"))}}catch(x){alert(T("Fichier illisible","Unreadable file"))}};
 navigator.serviceWorker?.register('sw.js');render();
 </script></body></html>
