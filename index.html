@@ -22,6 +22,12 @@ const $=s=>document.querySelector(s),Y=new Date().getFullYear();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let L=[],view='an',found=[],lang=localStorage.getItem('lang')||'fr';
 const T=(f,e)=>lang=='en'?e:f;
+const LOG=[['1.5','Pages : recherche groupée et saisie manuelle. Journal des versions. Bouton Supprimer corrigé.','Pages: bulk search and manual entry. Change log. Delete button fixed.'],
+['1.4','Choix des informations à mettre à jour, français/anglais, statistiques.','Choice of fields to update, French/English, statistics.'],
+['1.3','Recherche des détails depuis la fiche d’un livre.','Find details from a book’s page.'],
+['1.2','Nouvelles sources, prénoms des auteurs, tri par note.','More sources, author first names, sort by rating.'],
+['1.1','Notation simplifiée.','Simpler rating.'],
+['1.0','Première version.','First version.']];
 try{L=JSON.parse(localStorage.getItem('livres'))||[]}catch(e){}
 const save=()=>{try{localStorage.setItem('livres',JSON.stringify(L))}catch(e){alert(T("Enregistrement impossible : exportez vos données.","Could not save: export your data."))}};
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.\-’']/g,' ').trim();
@@ -39,7 +45,7 @@ full();save();
 const RANK={coeur:0,aime:1,mitige:2,non:3};let tri='';
 const srt=l=>tri?[...l].sort((a,b)=>RANK[a.react]-RANK[b.react]):l;
 const sel=()=>`<select id="tri"><option value="">${T('Ordre de lecture','Reading order')}</option><option value="note" ${tri?'selected':''}>${T('Trier par note','Sort by rating')}</option></select>`;
-const row=b=>`<div class="b" data-id="${b.id}"><div class="cv" style="background-image:url('${esc(b.cover)}')"></div><div><div class="ti">${esc(b.t)} ${mark[b.react]||''}</div><div class="c">${esc(b.a)}${b.audio?' 🎧':''}${b.fini===false?T(", pas fini",", unfinished"):''}${view=='au'?', '+b.y:''}</div></div></div>`;
+const row=b=>`<div class="b" data-id="${b.id}"><div class="cv" style="background-image:url('${esc(b.cover)}')"></div><div><div class="ti">${esc(b.t)} ${mark[b.react]||''}</div><div class="c">${esc(b.a)}${b.audio?' 🎧':''}${b.pages?', '+b.pages+' p.':''}${b.fini===false?T(", pas fini",", unfinished"):''}${view=='au'?', '+b.y:''}</div></div></div>`;
 const count=l=>{const a=l.filter(b=>b.audio).length,n=l.length-a;return T(`${n} livre${n>1?'s':''} lu${n>1?'s':''} et ${a} audio`,`${n} book${n==1?'':'s'} read and ${a} audiobook${a==1?'':'s'}`)};
 function stats(l){const n=k=>l.filter(k).length,p=l.filter(b=>+b.pages&&!b.audio),g={};l.forEach(b=>b.a&&(g[akey(b.a)]??=[]).push(b.a));
  return `<p>${count(l)}<br>${Object.entries(mark).map(([k,m])=>`${m} ${n(b=>b.react==k)}`).join(' · ')}<br>${T('Non terminés','Unfinished')} : ${n(b=>b.fini===false)}<br>${T('Auteurs différents','Different authors')} : ${Object.keys(g).length}<br>${T('Pages (hors audio)','Pages (excluding audio)')} : ${p.reduce((s,b)=>s+ +b.pages,0)} <span class="c">(${T('connues pour','known for')} ${p.length}/${n(b=>!b.audio)})</span></p><p><b>${T('Auteurs les plus lus','Most read authors')}</b><br>${Object.values(g).sort((a,b)=>b.length-a.length).slice(0,5).map(a=>`${esc(a[0])} (${a.length})`).join('<br>')}</p>`}
@@ -49,8 +55,9 @@ function render(){const NAV={an:T('Par année','By year'),au:T('Par auteur','By 
  if(view=='au'){const g={};L.forEach(b=>(g[akey(b.a||T("Inconnu","Unknown"))]??=[]).push(b));h=T("<h2>Auteurs</h2>","<h2>Authors</h2>")+sel()+Object.values(g).sort((a,b)=>b.length-a.length).map(l=>`<details><summary>${esc(l.map(b=>b.a||T("Inconnu","Unknown")).sort((a,b)=>b.length-a.length)[0])} (${l.length})</summary>${srt(l).map(row).join('')}</details>`).join('')}
  if(view=='add')h=`<h2>${T("Ajouter","Add")}</h2><input id="q" placeholder="${T("Titre (et auteur)","Title (and author)")}"><button class="p" id="go">${T("Chercher","Search")}</button> <button id="man">${T("Saisir à la main","Enter manually")}</button><div id="res"></div>`;
  if(view=='set')h=`<h2>${T("Réglages","Settings")}</h2><p>${T("Collez votre liste (années comprises).","Paste your list (including years).")}</p><textarea id="txt" rows="6"></textarea><button class="p" id="imp">${T("Importer la liste","Import list")}</button>
- <p><button id="cov">${T("Compléter les couvertures","Fetch missing covers")}</button> <span id="st" class="c"></span></p><p><button id="exp">${T("Exporter une sauvegarde","Export a backup")}</button></p><p>${T("Restaurer une sauvegarde","Restore a backup")}<input type="file" id="res2" accept=".json"></p>
+ <p><button id="cov">${T("Compléter les couvertures","Fetch missing covers")}</button> <span id="st" class="c"></span></p><p><button id="pg">${T("Compléter les pages","Fetch missing page counts")}</button> <span id="st2" class="c"></span></p><p><button id="exp">${T("Exporter une sauvegarde","Export a backup")}</button></p><p>${T("Restaurer une sauvegarde","Restore a backup")}<input type="file" id="res2" accept=".json"></p>
  <p>${T("Clé Google Books (facultative)","Google Books key (optional)")}<input id="key" value="${esc(localStorage.getItem('gkey'))}"></p>`;
+ if(view=='set')h+=`<details><summary>Version ${LOG[0][0]}</summary>${LOG.map(v=>`<p><b>${v[0]}</b> ${T(v[1],v[2])}</p>`).join('')}</details>`;
  if(view=='stat')h=`<h2>${T('Toute la liste','All books')}</h2>${stats(L)}`+[...new Set(L.map(b=>b.y))].sort((a,b)=>b-a).map(y=>`<details><summary>${y}</summary>${stats(L.filter(b=>b.y==y))}</details>`).join('');
  $('#m').innerHTML=h}
 const jsonp=u=>new Promise(ok=>{const n='cb'+Math.random().toString(36).slice(2),sc=document.createElement('script');
@@ -59,7 +66,7 @@ const get=async u=>{try{return await(await fetch(u)).json()}catch(e){return{}}};
 async function search(t,a=''){const k=localStorage.getItem('gkey'),q=encodeURIComponent((t+' '+a).trim()),E=encodeURIComponent;
  const apple=async(c,m)=>((await jsonp(`https://itunes.apple.com/search?limit=5&country=${c}&media=${m}&term=${q}`)).results||[]).map(v=>({t:v.trackName||v.collectionName,a:v.artistName,cover:(v.artworkUrl100||'').replace(/100x100bb/,'600x600bb'),date:(v.releaseDate||'').slice(0,4),resume:(v.description||'').replace(/<[^>]+>/g,' ')}));
  const google=async()=>((await get(`https://www.googleapis.com/books/v1/volumes?maxResults=8&q=${q}${k?'&key='+k:''}`)).items||[]).map(({volumeInfo:v})=>({t:v.title,a:(v.authors||[]).join(', '),cover:(v.imageLinks?.thumbnail||'').replace('http:','https:'),ed:v.publisher||'',date:v.publishedDate||'',pages:v.pageCount||'',resume:v.description||'',isbn:v.industryIdentifiers?.[0]?.identifier||''}));
- const open=async()=>((await get(`https://openlibrary.org/search.json?limit=5&title=${E(t)}${a?'&author='+E(a):''}`)).docs||[]).map(v=>({t:v.title,a:(v.author_name||[]).join(', '),cover:v.cover_i?`https://covers.openlibrary.org/b/id/${v.cover_i}-M.jpg`:'',date:String(v.first_publish_year||'')}));
+ const open=async()=>((await get(`https://openlibrary.org/search.json?limit=5&fields=title,author_name,cover_i,first_publish_year,number_of_pages_median&title=${E(t)}${a?'&author='+E(a):''}`)).docs||[]).map(v=>({t:v.title,a:(v.author_name||[]).join(', '),cover:v.cover_i?`https://covers.openlibrary.org/b/id/${v.cover_i}-M.jpg`:'',date:String(v.first_publish_year||''),pages:v.number_of_pages_median||''}));
  const r=(await Promise.all([google(),apple('fr','ebook'),apple('fr','audiobook'),apple('us','ebook'),open()])).flat();
  const nt=norm(t),sur=a?norm(a).split(/\s+/).pop():'';
  r.forEach(x=>{const xt=norm(x.t||'');x.sure=!!xt&&(xt.includes(nt)||nt.includes(xt))&&(!sur||norm(x.a||'').includes(sur))});
@@ -70,9 +77,10 @@ function edit(b){cur=b;extra={};const d=$('#d'),f=(n,l,v,t='text')=>`<label>${l}
  ${f('t',T("Titre","Title"),b.t)}${f('a',T("Auteur","Author"),b.a)}${f('y',T("Année de lecture","Year read"),b.y||Y,'number')}
  <label>${T("Ressenti","Rating")}<select name="react">${[['coeur',T("❤️ Coup de cœur","❤️ Loved it")],['aime',T("🙂 Aimé","🙂 Liked")],['mitige',T("🫤 Bof","🫤 Meh")],['non',T("👎 Non","👎 No")]].map(([v,l])=>`<option value="${v}" ${(b.react||'aime')==v?'selected':''}>${l}</option>`).join('')}</select></label>
  <p><label><input type="checkbox" name="audio" ${b.audio?'checked':''}> ${T("Livre audio","Audiobook")}</label><br><label><input type="checkbox" name="fini" ${b.fini!==false?'checked':''}> ${T("Terminé","Finished")}</label></p>
- ${f('cover',T("Adresse de la couverture","Cover URL"),b.cover)}<p class="c">${esc([b.ed,b.date,b.pages&&b.pages+' pages',b.isbn].filter(Boolean).join(', '))}</p><p class="c">${esc(b.resume)}</p>
- <button class="p" value="ok">${T("Enregistrer","Save")}</button> <button value="x" formnovalidate>${T("Fermer","Close")}</button> ${b.id?'<button value="del">${T("Supprimer","Delete")}</button>':''}</form>`;
- d.returnValue='';d.onclose=()=>{const v=d.returnValue;if(v=='ok'){const e=d.querySelector('form').elements;const n={...b,...extra,id:b.id||crypto.randomUUID(),t:e.t.value,a:e.a.value,y:+e.y.value,react:e.react.value,audio:e.audio.checked,fini:e.fini.checked,cover:e.cover.value};const i=L.findIndex(x=>x.id==n.id);i<0?L.push(n):L[i]=n}
+ ${f('pages',T("Nombre de pages","Page count"),b.pages||'','number')}
+ ${f('cover',T("Adresse de la couverture","Cover URL"),b.cover)}<p class="c">${esc([b.ed,b.date,b.isbn].filter(Boolean).join(', '))}</p><p class="c">${esc(b.resume)}</p>
+ <button class="p" value="ok">${T("Enregistrer","Save")}</button> <button value="x" formnovalidate>${T("Fermer","Close")}</button> ${b.id?`<button value="del">${T("Supprimer","Delete")}</button>`:''}</form>`;
+ d.returnValue='';d.onclose=()=>{const v=d.returnValue;if(v=='ok'){const e=d.querySelector('form').elements;const n={...b,...extra,id:b.id||crypto.randomUUID(),t:e.t.value,a:e.a.value,y:+e.y.value,react:e.react.value,audio:e.audio.checked,fini:e.fini.checked,pages:+e.pages.value||'',cover:e.cover.value};const i=L.findIndex(x=>x.id==n.id);i<0?L.push(n):L[i]=n}
   else if(v=='del'&&confirm(T("Supprimer ce livre ?","Delete this book?")))L=L.filter(x=>x.id!=b.id);else return;save();render()};d.showModal()}
 document.onclick=async e=>{const t=e.target.closest('button,.b');if(!t)return;
  if(t.dataset.v){view=t.dataset.v;render()}else if(t.dataset.id)edit(L.find(b=>b.id==t.dataset.id));
@@ -89,6 +97,7 @@ document.onclick=async e=>{const t=e.target.closest('button,.b');if(!t)return;
  else if(t.id=='go'){$('#res').textContent=T("Recherche…","Searching…");found=await search($('#q').value);$('#res').innerHTML=found.map((b,i)=>row({...b,id:''}).replace('data-id=""',`data-i="${i}"`)).join('')||T("Aucun résultat. Saisissez le livre à la main.","No results. Enter the book manually.")}
  else if(t.id=='imp'){const have=new Set(L.map(b=>b.y+norm(b.t))),n=parse($('#txt').value).filter(b=>!have.has(b.y+norm(b.t)));L=L.concat(n);full();save();alert(n.length+T(" livres importés"," books imported"))}
  else if(t.id=='cov'){const todo=L.filter(b=>!b.cover),st=$('#st');t.disabled=true;let i=0,ok=0;for(const b of todo){st.textContent=`${++i}/${todo.length}`;const r=(await search(b.t,b.a)).find(x=>x.cover&&x.sure);if(r){const{t:_,a:__,sure:___,...m}=r;Object.assign(b,m);ok++;save()}await new Promise(z=>setTimeout(z,3000))}st.textContent=T(`${ok} couvertures sur ${todo.length}`,`${ok} covers out of ${todo.length}`);t.disabled=false}
+ else if(t.id=='pg'){const todo=L.filter(b=>!b.pages&&!b.audio),st=$('#st2');t.disabled=true;let i=0,ok=0;for(const b of todo){st.textContent=`${++i}/${todo.length}`;const r=(await search(b.t,b.a)).find(x=>x.pages&&x.sure);if(r){b.pages=r.pages;ok++;save()}await new Promise(z=>setTimeout(z,3000))}st.textContent=T(`${ok} livres complétés sur ${todo.length}`,`${ok} books updated out of ${todo.length}`);t.disabled=false}
  else if(t.id=='exp'){const file=new File([JSON.stringify(L)],'mes-lectures.json',{type:'application/json'});
   if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()}}};
 document.onchange=async e=>{if(e.target.id=='tri'){tri=e.target.value;render()}
